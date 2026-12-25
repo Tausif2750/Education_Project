@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://education-project-backend.onrender.com'
 
 export async function apiRequest(path, { token, method = 'GET', body } = {}) {
   const headers = { Accept: 'application/json' }
