@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { GraduationCap, Menu, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
-import Button from '../ui/Button'
+import { useAuth } from '../../auth/AuthContext'
 
 const navigation = [
   { to: '/', label: 'Home' },
@@ -11,9 +11,27 @@ const navigation = [
 ]
 
 function Navbar() {
+  const { user, isAuthenticated } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const closeMobileMenu = () => setMobileOpen(false)
+
+  const accountLinks = isAuthenticated
+    ? [{ to: '/' + user.role.toLowerCase() + '/dashboard', label: 'My dashboard' }]
+    : [{ to: '/login', label: 'Login' }, { to: '/register', label: 'Register' }]
+
+  const actions = accountLinks.map(({ to, label }) => (
+    <Link
+      key={to}
+      to={to}
+      onClick={closeMobileMenu}
+      className={`rounded-[var(--radius-control)] px-4 py-2 text-center text-sm font-semibold transition-colors ${
+        to === '/login' ? 'text-slate-700 hover:bg-slate-100' : 'bg-brand-600 text-white hover:bg-brand-700'
+      }`}
+    >
+      {label}
+    </Link>
+  ))
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
@@ -48,12 +66,7 @@ function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Link to="/login">
-            <Button variant="ghost" size="sm">Login</Button>
-          </Link>
-          <Link to="/register">
-            <Button size="sm">Register</Button>
-          </Link>
+          {actions}
         </div>
 
         <button
@@ -90,13 +103,8 @@ function Navbar() {
                 {item.label}
               </NavLink>
             ))}
-            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
-              <Link to="/login" onClick={closeMobileMenu}>
-                <Button variant="secondary" className="w-full">Login</Button>
-              </Link>
-              <Link to="/register" onClick={closeMobileMenu}>
-                <Button className="w-full">Register</Button>
-              </Link>
+            <div className="mt-3 grid grid-flow-col auto-cols-fr gap-3 border-t border-slate-100 pt-4">
+              {actions}
             </div>
           </nav>
         </div>
