@@ -16,6 +16,7 @@ function courseDto(course) {
 
 function courseFields(body) {
   const fields = { ...body }
+  if (body.liveUrl !== undefined && typeof body.liveUrl !== 'string') throw new Error('Enter an HTTPS meeting URL')
   delete fields.id
   delete fields._id
   delete fields.__v
@@ -37,14 +38,16 @@ function courseFields(body) {
 
 export async function listCourses(req, res) {
   const filter = req.userRecord?.role === 'Admin' && req.query.all === 'true' ? {} : { published: true }
-  const courses = await Course.find(filter).sort({ createdAt: -1 }).lean()
+  const courses = await Course.find(filter).select(req.userRecord?.role === 'Admin' ? '+liveUrl' : '-liveUrl').sort({ createdAt: -1 }).lean()
   return res.json({ courses: courses.map(courseDto) })
 }
 
 export async function getCourse(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid course ID' })
   const filter = req.userRecord?.role === 'Admin' ? { _id: req.params.id } : { _id: req.params.id, published: true }
-  const course = await Course.findOne(filter)
+  const canJoin = req.userRecord?.role === 'Admin' || (req.userRecord?.role === 'Student' &&
+    await Enrollment.exists({ studentId: req.user.sub, courseId: req.params.id }))
+  const course = await Course.findOne(filter).select(canJoin ? '+liveUrl' : '-liveUrl')
   if (!course) return res.status(404).json({ message: 'Course not found' })
   return res.json({ course: courseDto(course) })
 }
@@ -62,7 +65,7 @@ export async function createCourse(req, res) {
 export async function updateCourse(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid course ID' })
   try {
-    const course = await Course.findByIdAndUpdate(req.params.id, { $set: courseFields(req.body) }, { new: true, runValidators: true })
+    const course = await Course.findByIdAndUpdate(req.params.id, { $set: courseFields(req.body) }, { new: true, runValidators: true }).select('+liveUrl')
     if (!course) return res.status(404).json({ message: 'Course not found' })
     return res.json({ course: courseDto(course) })
   } catch (error) {

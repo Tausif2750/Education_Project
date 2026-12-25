@@ -7,7 +7,7 @@ function RoleGuard({ role, roles, permission, children }) {
   const location = useLocation()
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return <Navigate to={role === "Admin" ? "/admin/login" : role === "Teacher" ? "/teacher/login" : "/login"} replace state={{ from: location.pathname }} />
   }
 
   const allowedRoles = roles || (role ? [role] : null)

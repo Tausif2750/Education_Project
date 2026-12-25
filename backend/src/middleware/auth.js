@@ -12,7 +12,7 @@ export async function requireAuth(req, res, next) {
     const token = authorization.slice(7);
     req.user = jwt.verify(token, process.env.JWT_SECRET);
     req.userRecord = await User.findById(req.user.sub);
-    if (!req.userRecord)
+    if (!req.userRecord || req.userRecord.disabled || (req.user.version ?? 0) !== req.userRecord.sessionVersion)
       return res.status(401).json({ message: "Account no longer exists" });
     return next();
   } catch {

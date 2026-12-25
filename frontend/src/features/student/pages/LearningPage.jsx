@@ -163,6 +163,7 @@ function LearningPage() {
             <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="max-w-3xl">
                 <p className="text-sm font-semibold text-brand-600">{activeLesson.chapterTitle}</p>
+                {course.liveUrl && <a href={course.liveUrl} target="_blank" rel="noopener noreferrer" className="my-3 inline-flex rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Join live class ↗</a>}
                 <h1 className="mt-1 text-2xl font-bold text-slate-950 sm:text-3xl">
                   {activeLesson.title}
                 </h1>

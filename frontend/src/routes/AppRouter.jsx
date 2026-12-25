@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import StudentDashboard from "../features/student/pages/StudentDashboard";
 import TeacherDashboard from "../features/teacher/pages/TeacherDashboard";
-import AdminDashboard from "../features/admin/pages/AdminDashboard";
+import AdminRoutes from "../features/admin/routes/AdminRoutes";
 import HomePage from "../pages/HomePage";
 import NotFoundPage from "../pages/NotFoundPage";
 import CoursesPage from "../pages/CoursesPage";
@@ -23,10 +23,11 @@ import UnauthorizedPage from "../pages/UnauthorizedPage";
 function AppRouter() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage key="Student" fixedRole="Student" />} />
+      <Route path="/admin/login" element={<LoginPage key="Admin" fixedRole="Admin" />} />
       <Route
         path="/teacher/login"
-        element={<LoginPage fixedRole="Teacher" />}
+        element={<LoginPage key="Teacher" fixedRole="Teacher" />}
       />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -194,94 +195,7 @@ function AppRouter() {
             </RoleGuard>
           }
         />
-        <Route
-          path="/admin"
-          element={
-            <RoleGuard role="Admin">
-              <AdminDashboard />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/dashboard"
-          element={
-            <RoleGuard role="Admin">
-              <AdminDashboard />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/profile"
-          element={
-            <RoleGuard role="Admin">
-              <ProfileManagement role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/notes"
-          element={
-            <RoleGuard role="Admin">
-              <AcademicModulesPage role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/assignments"
-          element={
-            <RoleGuard role="Admin">
-              <AcademicModulesPage role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/attendance"
-          element={
-            <RoleGuard role="Admin">
-              <AcademicModulesPage role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/payments"
-          element={
-            <RoleGuard role="Admin">
-              <PaymentManagementPage role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/orders"
-          element={
-            <RoleGuard role="Admin">
-              <PaymentManagementPage role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/reports/payments"
-          element={
-            <RoleGuard role="Admin">
-              <PaymentManagementPage role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/settings/profile"
-          element={
-            <RoleGuard role="Admin">
-              <ProfileManagement role="Admin" />
-            </RoleGuard>
-          }
-        />
-        <Route
-          path="/admin/*"
-          element={
-            <RoleGuard role="Admin">
-              <AdminDashboard />
-            </RoleGuard>
-          }
-        />
+        <Route path="/admin/*" element={<AdminRoutes />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

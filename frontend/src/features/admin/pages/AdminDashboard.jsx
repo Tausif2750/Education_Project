@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { Link, useLocation } from 'react-router-dom'
 import {
   BookOpen,
   CircleDollarSign,
@@ -31,32 +22,6 @@ import { usePersistentData } from '../../../hooks/usePersistentData'
 import { apiRequest, deleteCourse as deleteCourseRecord, getCourseList, saveCourse as saveCourseRecord } from '../../../services/api'
 import toast from 'react-hot-toast'
 
-const initialStudents = [
-  { id: 1, name: 'Olivia Brown', email: 'olivia@example.com', status: 'Active', course: 'Web Development' },
-  { id: 2, name: 'James Wilson', email: 'james@example.com', status: 'Active', course: 'Marketing' },
-  { id: 3, name: 'Sophia Davis', email: 'sophia@example.com', status: 'Pending', course: 'UI/UX Design' },
-  { id: 4, name: 'Noah Carter', email: 'noah@example.com', status: 'Active', course: 'Data Science' },
-]
-
-const initialTeachers = [
-  { id: 1, name: 'Sarah Johnson', email: 'sarah@example.com', courses: ['Web Development'], status: 'Active' },
-  { id: 2, name: 'Michael Chen', email: 'michael@example.com', courses: ['UI/UX Design'], status: 'Active' },
-  { id: 3, name: 'David Miller', email: 'david@example.com', courses: ['Business Analytics'], status: 'Pending' },
-]
-
-const revenueData = [
-  { month: 'Jan', revenue: 180000 },
-  { month: 'Feb', revenue: 230000 },
-  { month: 'Mar', revenue: 215000 },
-  { month: 'Apr', revenue: 290000 },
-  { month: 'May', revenue: 340000 },
-  { month: 'Jun', revenue: 390000 },
-  { month: 'Jul', revenue: 445000 },
-  { month: 'Aug', revenue: 420000 },
-  { month: 'Sep', revenue: 510000 },
-  { month: 'Oct', revenue: 548000 },
-  { month: 'Nov', revenue: 620000 },
-]
 
 function AdminDashboard() {
   const { user, token } = useAuth()
@@ -65,8 +30,42 @@ function AdminDashboard() {
     ? 'dashboard'
     : location.pathname.split('/').pop()
 
-  const [students, setStudents] = usePersistentData('edumanage-admin-students', initialStudents)
-  const [teachers, setTeachers] = usePersistentData('edumanage-admin-teachers', initialTeachers)
+  const [accounts, setAccounts] = useState([])
+  const [enrollments, setEnrollments] = useState([])
+  const [accountError, setAccountError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [draft, setDraft] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
+  const [removed, setRemoved] = useState(false)
+  const students = accounts.filter(a => a.role === 'Student' && a.status === 'Active')
+  const teachers = accounts.filter(a => a.role === 'Teacher' && a.status === 'Active')
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/auth/accounts', { token }).then(data => {
+      if (!active) return
+      setAccounts(data.accounts)
+      setEnrollments(data.enrollments)
+    }).catch(e => { if (active) setAccountError(e.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [token])
+
+  async function saveAccount(id, body) {
+    if (busy) return
+    setBusy(true)
+    try {
+      const { account } = await apiRequest('/auth/accounts' + (id ? '/' + id : ''), {
+        token, method: id ? 'PATCH' : 'POST', body,
+      })
+      setAccounts(list => id ? list.map(a => a.id === id ? account : a) : [account, ...list])
+      setDraft(null)
+      if (!id) { setRemoved(false); setSearch('') }
+      toast.success('Account updated')
+    } catch (e) { toast.error(e.message) }
+    finally { setBusy(false) }
+  }
   const [platformCourses, setPlatformCourses] = useState([])
   const [categories, setCategories] = usePersistentData('edumanage-admin-categories', ['Development', 'Design', 'Marketing', 'Business', 'IT & Software', 'Languages'])
   const [settings, setSettings] = usePersistentData('edumanage-admin-settings', {
@@ -78,13 +77,7 @@ function AdminDashboard() {
     })
 
   const [transactions, setTransactions] = useState([])
-  const [liveClasses, setLiveClasses] = usePersistentData('edumanage-admin-live-classes', [
-    { id: 1, title: 'Web Development Q&A', teacher: 'Sarah Johnson', date: '2026-11-26', time: '15:00', status: 'Scheduled' },
-  ])
-  const [notifications, setNotifications] = usePersistentData('edumanage-admin-notifications', [
-    { id: 1, title: 'New course awaiting approval', text: 'Cloud Computing Essentials was submitted.', read: false },
-    { id: 2, title: 'Payment received', text: 'A payment of ₹4,999 was completed.', read: false },
-  ])
+  const [notifications, setNotifications] = usePersistentData('edumanage-admin-notifications', [])
 
   useEffect(() => {
     if (!token) return
@@ -116,61 +109,16 @@ function AdminDashboard() {
     return () => { active = false }
   }, [token])
 
-  const [studentModal, setStudentModal] = useState(null)
-  const [studentForm, setStudentForm] = useState({ name: '', email: '', course: '', status: 'Active' })
-  const [teacherModal, setTeacherModal] = useState(null)
-  const [teacherForm, setTeacherForm] = useState({ name: '', email: '', course: '', status: 'Active' })
+  const revenue = transactions.reduce((sum, t) => t.status === 'Completed' ? sum + t.amount : sum, 0)
   const [courseModal, setCourseModal] = useState(null)
   const [courseForm, setCourseForm] = useState({ title: '', category: 'Development', price: '', status: 'Pending' })
-  const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState('All')
-
-  const openStudent = (student = null) => {
-    setStudentModal(student?.id || 'new')
-    setStudentForm(student ? { ...student } : { name: '', email: '', course: '', status: 'Active' })
-  }
-
-  const saveStudent = (event) => {
-    event.preventDefault()
-    if (studentModal === 'new') {
-      setStudents((current) => [...current, { id: Date.now(), ...studentForm }])
-    } else {
-      setStudents((current) => current.map((item) => item.id === studentModal ? { ...item, ...studentForm } : item))
-    }
-    setStudentModal(null)
-  }
-
-  const openTeacher = (teacher = null) => {
-    setTeacherModal(teacher?.id || 'new')
-    setTeacherForm(
-      teacher
-        ? { name: teacher.name, email: teacher.email, course: teacher.courses.join(', '), status: teacher.status }
-        : { name: '', email: '', course: '', status: 'Active' },
-    )
-  }
-
-  const saveTeacher = (event) => {
-    event.preventDefault()
-    const value = {
-      name: teacherForm.name,
-      email: teacherForm.email,
-      courses: teacherForm.course.split(',').map((item) => item.trim()).filter(Boolean),
-      status: teacherForm.status,
-    }
-    if (teacherModal === 'new') {
-      setTeachers((current) => [...current, { id: Date.now(), ...value }])
-    } else {
-      setTeachers((current) => current.map((item) => item.id === teacherModal ? { ...item, ...value } : item))
-    }
-    setTeacherModal(null)
-  }
 
   const openCourse = (course = null) => {
     setCourseModal(course?.id || 'new')
     setCourseForm(
       course
-        ? { title: course.title, category: course.category, price: course.price, status: course.status }
-        : { title: '', category: 'Development', price: '', status: 'Pending' },
+        ? { liveUrl: course.liveUrl || '', instructor: course.instructor || '', title: course.title, category: course.category, price: course.price, status: course.status }
+        : { liveUrl: '', instructor: '', title: '', category: 'Development', price: '', status: 'Pending' },
     )
   }
 
@@ -182,7 +130,8 @@ function AdminDashboard() {
         ...existing,
         id: courseModal === 'new' ? undefined : courseModal,
         title: courseForm.title,
-        instructor: existing?.instructor || user?.name || 'EduManage Instructor',
+        liveUrl: courseForm.liveUrl.trim(),
+        instructor: courseForm.instructor.trim() || user.name,
         category: courseForm.category,
         price: Number(courseForm.price),
         image: existing?.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80',
@@ -218,11 +167,6 @@ function AdminDashboard() {
     }
   }
 
-  const filteredStudents = students.filter((student) => {
-    const matchesSearch = student.name.toLowerCase().includes(search.toLowerCase()) || student.email.toLowerCase().includes(search.toLowerCase())
-    const matchesFilter = filter === 'All' || student.status === filter
-    return matchesSearch && matchesFilter
-  })
 
   const dashboard = (
     <div className="space-y-6">
@@ -232,30 +176,17 @@ function AdminDashboard() {
         <p className="mt-1 text-sm text-slate-500">Signed in as {user?.name || 'Administrator'}</p>
       </header>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AdminStatCard title="Total Students" value={students.length + 248} detail="+18 this month" icon={Users} />
-        <AdminStatCard title="Total Teachers" value={teachers.length + 27} detail="3 awaiting approval" icon={UserCheck} tone="bg-violet-50 text-violet-700" />
-        <AdminStatCard title="Total Courses" value={platformCourses.length} detail="12 pending approval" icon={BookOpen} tone="bg-emerald-50 text-emerald-700" />
-        <AdminStatCard title="Total Revenue" value={formatCurrency(284000)} detail="+14.8% this year" icon={CircleDollarSign} tone="bg-amber-50 text-amber-700" />
+        <AdminStatCard title="Total Students" value={students.length} detail="Active accounts" icon={Users} />
+        <AdminStatCard title="Total Teachers" value={teachers.length} detail="Active accounts" icon={UserCheck} tone="bg-violet-50 text-violet-700" />
+        <AdminStatCard title="Total Courses" value={platformCourses.length} detail="All courses" icon={BookOpen} tone="bg-emerald-50 text-emerald-700" />
+        <AdminStatCard title="Total Revenue" value={formatCurrency(revenue)} detail="Verified payments" icon={CircleDollarSign} tone="bg-amber-50 text-amber-700" />
       </section>
       <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
-          <h2 className="text-lg font-bold text-slate-900">Monthly revenue</h2>
-          <div className="mt-4 h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="adminRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <Tooltip formatter={(value) => [formatCurrency(value), 'Revenue']} contentStyle={{ borderRadius: 10, borderColor: '#e2e8f0' }} />
-                <Area type="monotone" dataKey="revenue" stroke="#2563eb" strokeWidth={3} fill="url(#adminRevenue)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          <h2 className="text-lg font-bold">Manage your platform</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {Object.entries({courses:'Courses & prices', 'live-classes':'Live class links', teachers:'Teachers', students:'Students', payments:'Payments', profile:'My profile'}).map(([path, label]) =>
+              <Link key={path} className="rounded-xl bg-blue-50 p-4 font-semibold text-blue-900 hover:bg-blue-100" to={'/admin/' + path}>{label} →</Link>)}
           </div>
         </Card>
         <Card>
@@ -289,30 +220,40 @@ function AdminDashboard() {
     </div>
   )
 
-  const studentsSection = (
-    <div className="space-y-5">
-      <div className="flex items-end justify-between gap-4"><div><p className="text-sm font-bold text-brand-600">Platform users</p><h1 className="mt-1 text-2xl font-bold text-slate-950">Students</h1></div><Button onClick={() => openStudent()}><Plus size={17} /> Add student</Button></div>
-      <div className="grid gap-3 sm:grid-cols-2"><input value={search} onChange={(event) => setSearch(event.target.value)} className="control" placeholder="Search students" /><select value={filter} onChange={(event) => setFilter(event.target.value)} className="control"><option>All</option><option>Active</option><option>Pending</option></select></div>
-      <Table caption="Platform students"><thead><tr><th>Student</th><th>Course</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        {filteredStudents.map((student) => <tr key={student.id}><td><p className="font-bold text-slate-900">{student.name}</p><p className="text-xs text-slate-500">{student.email}</p></td><td>{student.course}</td><td><Badge variant={student.status === 'Active' ? 'success' : 'warning'}>{student.status}</Badge></td><td><div className="flex gap-1"><Button variant="ghost" size="sm" onClick={() => openStudent(student)}><Edit3 size={16} /></Button><Button variant="ghost" size="sm" onClick={() => setStudents((current) => current.filter((item) => item.id !== student.id))}><Trash2 size={16} className="text-red-500" /></Button></div></td></tr>)}
-      </tbody></Table>
+  function directory(role) {
+    const list = accounts.filter(a => a.role === role && (a.status === 'Removed') === removed &&
+      (a.name + ' ' + a.email).toLowerCase().includes(search.trim().toLowerCase()))
+    return <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{role}s</h1>
+        <Button disabled={busy || loading || !!accountError} onClick={() => setDraft({ role })}><Plus size={16}/>Add {role.toLowerCase()}</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <input className="control max-w-sm" type="search" aria-label="Search accounts" placeholder="Search by name or email" value={search} onChange={e => setSearch(e.target.value)} />
+        <Button variant="outline" onClick={() => setRemoved(!removed)}>{removed ? 'Show active' : 'Show removed'}</Button>
+      </div>
+      {loading ? <p>Loading accounts…</p> : !list.length ? <Card>No matching accounts.</Card> :
+        <Card><Table caption={role + ' accounts'}>
+          <thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Actions</th></tr></thead>
+          <tbody>{list.map(a => <tr key={a.id}>
+            <td className="font-semibold">{a.name}</td><td>{a.email}</td><td>{a.status}</td>
+            <td><div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setDraft(a)}>Edit</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
+                if (removed || window.confirm('Remove access for ' + a.email + '? Their records will be retained.'))
+                  saveAccount(a.id, { disabled: !removed })
+              }}>{removed ? 'Restore' : 'Remove'}</Button>
+            </div></td>
+          </tr>)}</tbody>
+        </Table></Card>}
     </div>
-  )
-
-  const teachersSection = (
-    <div className="space-y-5">
-      <div className="flex items-end justify-between gap-4"><div><p className="text-sm font-bold text-brand-600">Instructor management</p><h1 className="mt-1 text-2xl font-bold text-slate-950">Teachers</h1></div><Button onClick={() => openTeacher()}><Plus size={17} /> Add teacher</Button></div>
-      <Table caption="Platform teachers"><thead><tr><th>Teacher</th><th>Assigned courses</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        {teachers.map((teacher) => <tr key={teacher.id}><td><p className="font-bold text-slate-900">{teacher.name}</p><p className="text-xs text-slate-500">{teacher.email}</p></td><td>{teacher.courses.join(', ')}</td><td><Badge variant={teacher.status === 'Active' ? 'success' : 'warning'}>{teacher.status}</Badge></td><td><div className="flex gap-1"><Button variant="ghost" size="sm" onClick={() => openTeacher(teacher)}><Edit3 size={16} /></Button><Button variant="ghost" size="sm" onClick={() => setTeachers((current) => current.filter((item) => item.id !== teacher.id))}><Trash2 size={16} className="text-red-500" /></Button></div></td></tr>)}
-      </tbody></Table>
-    </div>
-  )
+  }
 
   const coursesSection = (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4"><div><p className="text-sm font-bold text-brand-600">Catalog management</p><h1 className="mt-1 text-2xl font-bold text-slate-950">Courses</h1></div><Button onClick={() => openCourse()}><Plus size={17} /> Create course</Button></div>
       <Table caption="Platform courses"><thead><tr><th>Course</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        {platformCourses.slice(0, 12).map((course) => <tr key={course.id}><td className="font-bold text-slate-900">{course.title}</td><td>{course.category}</td><td>{formatCurrency(course.price)}</td><td><Badge variant={course.status === 'Approved' ? 'success' : 'warning'}>{course.status}</Badge></td><td><div className="flex gap-1"><Button variant="outline" size="sm" onClick={() => approveCourse(course)}>Approve</Button><Button variant="ghost" size="sm" onClick={() => openCourse(course)}><Edit3 size={16} /></Button><Button variant="ghost" size="sm" onClick={() => removeCourse(course)}><Trash2 size={16} className="text-red-500" /></Button></div></td></tr>)}
+        {platformCourses.map((course) => <tr key={course.id}><td className="font-bold text-slate-900">{course.title}</td><td>{course.category}</td><td>{formatCurrency(course.price)}</td><td><Badge variant={course.status === 'Approved' ? 'success' : 'warning'}>{course.status}</Badge></td><td><div className="flex gap-1"><Button variant="outline" size="sm" onClick={() => approveCourse(course)}>Approve</Button><Button variant="ghost" size="sm" onClick={() => openCourse(course)}><Edit3 size={16} /> Edit</Button><Button variant="ghost" size="sm" onClick={() => removeCourse(course)}><Trash2 size={16} className="text-red-500" /></Button></div></td></tr>)}
       </tbody></Table>
     </div>
   )
@@ -353,27 +294,30 @@ function AdminDashboard() {
   const enrollmentsSection = (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-slate-950">Enrollments</h1>
-      <Table caption="Course enrollments"><thead><tr><th>Student</th><th>Course</th><th>Status</th><th>Progress</th></tr></thead><tbody>
-        {students.map((student) => <tr key={student.id}><td className="font-bold">{student.name}</td><td>{student.course}</td><td><Badge variant="success">Enrolled</Badge></td><td>{20 + student.id * 13}%</td></tr>)}
+      <Table caption="Course enrollments"><thead><tr><th>Student</th><th>Course</th><th>Status</th><th>Enrolled on</th></tr></thead><tbody>
+        {enrollments.map(e => <tr key={e._id}><td>{accounts.find(a => a.id === e.studentId)?.name || 'Unavailable'}</td><td>{e.courseId?.title}</td><td>Enrolled</td><td>{e.createdAt?.slice(0,10)}</td></tr>)}
       </tbody></Table>
     </div>
   )
 
-  const liveClassesSection = (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-slate-950">Live Classes</h1>
-      <div className="grid gap-4 md:grid-cols-2">
-        {liveClasses.map((item) => <Card key={item.id}><Badge variant="primary">{item.status}</Badge><h2 className="mt-3 font-bold text-slate-900">{item.title}</h2><p className="mt-2 text-sm text-slate-500">{item.teacher} · {item.date} at {item.time}</p><button type="button" onClick={() => setLiveClasses((current) => current.filter((entry) => entry.id !== item.id))} className="mt-4 text-sm font-semibold text-red-500">Cancel class</button></Card>)}
+  const liveClassesSection = <div className="space-y-4">
+    <h1 className="text-2xl font-bold">Live classes</h1>
+    <p>Set one HTTPS meeting link per course. Clear it to end access.</p>
+    {!platformCourses.length && <Link to="/admin/courses">Create a course first →</Link>}
+    {platformCourses.map(course => <Card key={course.id}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div><h2 className="font-bold">{course.title}</h2>
+          {course.liveUrl ? <a className="text-blue-700 underline" href={course.liveUrl} target="_blank" rel="noopener noreferrer">Open meeting ↗</a> : 'No link set'}</div>
+        <Button onClick={() => openCourse(course)}>Edit class link</Button>
       </div>
-    </div>
-  )
-
+    </Card>)}
+  </div>
   const reportsSection = (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-slate-950">Reports</h1>
       <div className="grid gap-5 md:grid-cols-3">
-        <Card><h2 className="font-bold">Revenue report</h2><p className="mt-2 text-3xl font-extrabold text-brand-700">{formatCurrency(284000)}</p><p className="mt-1 text-sm text-slate-500">Annual platform revenue</p></Card>
-        <Card><h2 className="font-bold">Student report</h2><p className="mt-2 text-3xl font-extrabold text-brand-700">{students.length + 248}</p><p className="mt-1 text-sm text-slate-500">Registered students</p></Card>
+        <Card><h2 className="font-bold">Revenue report</h2><p className="mt-2 text-3xl font-extrabold text-brand-700">{formatCurrency(revenue)}</p><p className="mt-1 text-sm text-slate-500">Annual platform revenue</p></Card>
+        <Card><h2 className="font-bold">Student report</h2><p className="mt-2 text-3xl font-extrabold text-brand-700">{students.length}</p><p className="mt-1 text-sm text-slate-500">Registered students</p></Card>
         <Card><h2 className="font-bold">Course report</h2><p className="mt-2 text-3xl font-extrabold text-brand-700">{platformCourses.length}</p><p className="mt-1 text-sm text-slate-500">Published courses</p></Card>
       </div>
     </div>
@@ -402,8 +346,8 @@ function AdminDashboard() {
 
   const content = {
     dashboard,
-    students: studentsSection,
-    teachers: teachersSection,
+    students: section === 'students' && directory('Student'),
+    teachers: section === 'teachers' && directory('Teacher'),
     courses: coursesSection,
     categories: categoriesSection,
     enrollments: enrollmentsSection,
@@ -418,32 +362,33 @@ function AdminDashboard() {
   return (
     <div className="-mx-4 -my-10 flex gap-6 sm:-mx-6 lg:-mx-8">
       <div className="px-4 pt-6 sm:px-6 lg:px-8"><AdminSidebar /></div>
-      <main className="min-w-0 flex-1 pr-4 pt-6 sm:pr-6 lg:pr-8">{content}</main>
+      <main className="min-w-0 flex-1 pr-4 pt-6 sm:pr-6 lg:pr-8">{accountError && <p role="alert" className="mb-4 text-red-700">{accountError}</p>}{content}</main>
 
-      <Modal open={Boolean(studentModal)} onClose={() => setStudentModal(null)} title={studentModal === 'new' ? 'Add student' : 'Edit student'}>
-        <form onSubmit={saveStudent} className="space-y-4">
-          <div><label className="text-sm font-bold text-slate-700">Full name</label><input required value={studentForm.name} onChange={(event) => setStudentForm((current) => ({ ...current, name: event.target.value }))} className="control mt-1" /></div>
-          <div><label className="text-sm font-bold text-slate-700">Email</label><input type="email" required value={studentForm.email} onChange={(event) => setStudentForm((current) => ({ ...current, email: event.target.value }))} className="control mt-1" /></div>
-          <div><label className="text-sm font-bold text-slate-700">Course</label><input value={studentForm.course} onChange={(event) => setStudentForm((current) => ({ ...current, course: event.target.value }))} className="control mt-1" /></div>
-          <div><label className="text-sm font-bold text-slate-700">Status</label><select value={studentForm.status} onChange={(event) => setStudentForm((current) => ({ ...current, status: event.target.value }))} className="control mt-1"><option>Active</option><option>Pending</option></select></div>
-          <Button type="submit" className="w-full">Save student</Button>
+      {draft && <Modal open onClose={() => setDraft(null)} title={(draft.id ? 'Edit ' : 'Add ') + draft.role.toLowerCase()}>
+        <form className="space-y-4" onSubmit={e => {
+          e.preventDefault()
+          const body = Object.fromEntries(new FormData(e.currentTarget))
+          if (!body.password) delete body.password
+          if (!draft.id) body.role = draft.role
+          if (draft.id && body.email === draft.email) delete body.email
+          saveAccount(draft.id, body)
+        }}>
+          <label className="block">Full name<input className="control mt-1" name="name" required minLength={2} maxLength={100} defaultValue={draft.name} /></label>
+          <label className="block">Email<input className="control mt-1" type="email" name="email" required defaultValue={draft.email} /></label>
+          <label className="block">{draft.id ? 'New password (optional)' : 'Initial password'}
+            <input className="control mt-1" name="password" type="password" required={!draft.id} minLength={8} maxLength={128} autoComplete="new-password" placeholder="At least 8 characters" />
+          </label>
+          {draft.id && <p className="text-sm text-slate-600">Changing the email or password signs this user out.</p>}
+          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save account'}</Button>
         </form>
-      </Modal>
-
-      <Modal open={Boolean(teacherModal)} onClose={() => setTeacherModal(null)} title={teacherModal === 'new' ? 'Add teacher' : 'Edit teacher'}>
-        <form onSubmit={saveTeacher} className="space-y-4">
-          <div><label className="text-sm font-bold text-slate-700">Full name</label><input required value={teacherForm.name} onChange={(event) => setTeacherForm((current) => ({ ...current, name: event.target.value }))} className="control mt-1" /></div>
-          <div><label className="text-sm font-bold text-slate-700">Email</label><input type="email" required value={teacherForm.email} onChange={(event) => setTeacherForm((current) => ({ ...current, email: event.target.value }))} className="control mt-1" /></div>
-          <div><label className="text-sm font-bold text-slate-700">Assigned courses</label><input value={teacherForm.course} onChange={(event) => setTeacherForm((current) => ({ ...current, course: event.target.value }))} className="control mt-1" placeholder="Separate with commas" /></div>
-          <div><label className="text-sm font-bold text-slate-700">Status</label><select value={teacherForm.status} onChange={(event) => setTeacherForm((current) => ({ ...current, status: event.target.value }))} className="control mt-1"><option>Active</option><option>Pending</option></select></div>
-          <Button type="submit" className="w-full">Save teacher</Button>
-        </form>
-      </Modal>
-
+      </Modal>}
       <Modal open={Boolean(courseModal)} onClose={() => setCourseModal(null)} title={courseModal === 'new' ? 'Create course' : 'Edit course'}>
         <form onSubmit={saveCourse} className="space-y-4">
           <div><label className="text-sm font-bold text-slate-700">Course title</label><input required value={courseForm.title} onChange={(event) => setCourseForm((current) => ({ ...current, title: event.target.value }))} className="control mt-1" /></div>
-          <div className="grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-bold text-slate-700">Category</label><select value={courseForm.category} onChange={(event) => setCourseForm((current) => ({ ...current, category: event.target.value }))} className="control mt-1">{categories.map((category) => <option key={category}>{category}</option>)}</select></div><div><label className="text-sm font-bold text-slate-700">Price</label><input type="number" min="0" required value={courseForm.price} onChange={(event) => setCourseForm((current) => ({ ...current, price: event.target.value }))} className="control mt-1" /></div></div>
+          <div className="grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-bold text-slate-700">Category</label><select value={courseForm.category} onChange={(event) => setCourseForm((current) => ({ ...current, category: event.target.value }))} className="control mt-1">{categories.map((category) => <option key={category}>{category}</option>)}</select></div><div><label className="text-sm font-bold text-slate-700">Price (INR)</label><input type="number" min="1" step="0.01" required value={courseForm.price} onChange={(event) => setCourseForm((current) => ({ ...current, price: event.target.value }))} className="control mt-1" /></div></div>
+          <label className="block">Instructor name<input list="teachers" className="control mt-1" value={courseForm.instructor} onChange={e => setCourseForm({...courseForm, instructor:e.target.value})} /></label>
+          <datalist id="teachers">{teachers.map(t => <option key={t.id} value={t.name}>{t.email}</option>)}</datalist>
+          <label className="block">Live class link (enrolled students only)<input type="url" pattern="https://.+" placeholder="https://meet.google.com/…" className="control mt-1" value={courseForm.liveUrl} onChange={e => setCourseForm({...courseForm, liveUrl:e.target.value})} /></label>
           <div><label className="text-sm font-bold text-slate-700">Status</label><select value={courseForm.status} onChange={(event) => setCourseForm((current) => ({ ...current, status: event.target.value }))} className="control mt-1"><option>Pending</option><option>Approved</option></select></div>
           <Button type="submit" className="w-full">Save course</Button>
         </form>

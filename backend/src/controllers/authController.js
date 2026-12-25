@@ -25,6 +25,7 @@ function createToken(user) {
   return jwt.sign(
     {
       sub: String(user._id),
+      version: user.sessionVersion ?? 0,
       role: user.role,
       email: user.email,
       name: user.name,
@@ -110,7 +111,7 @@ export async function login(req, res) {
         .trim()
         .toLowerCase(),
     }).select("+passwordSalt +passwordHash");
-    if (!user || !(await matchesPassword(String(password || ""), user))) {
+    if (!user || user.disabled || !(await matchesPassword(String(password || ""), user))) {
       return res
         .status(401)
         .json({ message: "Email or password is incorrect" });

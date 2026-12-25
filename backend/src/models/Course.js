@@ -2,6 +2,11 @@ import mongoose from 'mongoose'
 
 const courseSchema = new mongoose.Schema(
   {
+    liveUrl: { type: String, select: false, trim: true, default: '', validate: value => {
+      if (!value) return true
+      try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password }
+      catch { return false }
+    } },
     title: { type: String, required: true, trim: true },
     instructor: { type: String, default: 'EduManage Instructor', trim: true },
     instructorAvatar: { type: String, default: '' },
