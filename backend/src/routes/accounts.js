@@ -8,12 +8,12 @@ const router = express.Router()
 router.use(requireAuth, requireRole('Admin'))
 const managed = { role: { $in: ['Teacher', 'Student'] } }
 function summary(u) {
-  return { id: String(u._id), name: u.name, email: u.email, role: u.role,
+  return { id: String(u._id), name: u.name, email: u.email, role: u.role, teachingPhoto: u.teachingPhoto || '',
     status: u.disabled ? 'Removed' : 'Active' }
 }
 
 router.get('/', async (req, res) => {
-  const users = await User.find(managed).select('name email role disabled').sort({ createdAt: -1 })
+  const users = await User.find(managed).select('name email role disabled teachingPhoto').sort({ createdAt: -1 })
   const enrollments = await Enrollment.find().select('studentId courseId createdAt').populate('courseId', 'title')
   res.json({ accounts: users.map(summary), enrollments })
 })
@@ -22,6 +22,12 @@ async function save(req, res) {
   const { name, email, password, role, disabled } = req.body || {}
   const creating = !req.params.id
   const fields = {}
+  if (req.body?.teachingPhoto !== undefined) {
+    const photo = req.body.teachingPhoto
+    if (typeof photo !== 'string' || photo.length > 160000 || (photo && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)))
+      return res.status(400).json({ message: 'Choose a smaller teacher picture' })
+    fields.teachingPhoto = photo
+  }
   if (creating || name !== undefined) {
     if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100)
       return res.status(400).json({ message: 'Enter a name of 2–100 characters' })

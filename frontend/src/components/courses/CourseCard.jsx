@@ -21,7 +21,7 @@ function CourseCard({ course }) {
         <h3 className="line-clamp-2 min-h-12 text-lg font-bold leading-6 text-slate-900">
           {course.title}
         </h3>
-        <p className="mt-2 text-sm text-slate-500">by {course.instructor}</p>
+        <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">{course.instructorAvatar && <img className="size-8 rounded-full object-cover" src={course.instructorAvatar} alt="" />}by {course.instructor}</p>
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
           <div className="flex items-center gap-1.5">
             <Star size={16} className="fill-amber-400 text-amber-400" aria-hidden="true" />

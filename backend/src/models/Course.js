@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 
 const courseSchema = new mongoose.Schema(
   {
+    teacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     liveUrl: { type: String, select: false, trim: true, default: '', validate: value => {
       if (!value) return true
       try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password }

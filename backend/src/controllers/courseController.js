@@ -3,6 +3,20 @@ import Course from '../models/Course.js'
 import Payment from '../models/Payment.js'
 import Enrollment from '../models/Enrollment.js'
 
+import User from '../models/User.js'
+
+export async function withTeachers(courses) {
+  const ids = courses.map(c => c.teacherId).filter(Boolean)
+  if (!ids.length) return courses
+  const teachers = await User.find({ _id: { $in: ids }, role: 'Teacher', disabled: { $ne: true } })
+    .select('name teachingPhoto').lean()
+  const byId = new Map(teachers.map(t => [String(t._id), t]))
+  return courses.map(c => {
+    const t = byId.get(String(c.teacherId))
+    return c.teacherId ? { ...c, instructor: t?.name || 'Instructor pending', instructorAvatar: t?.teachingPhoto || '' } : c
+  })
+}
+
 function courseDto(course) {
   const value = course.toObject ? course.toObject() : course
   return {
@@ -17,6 +31,10 @@ function courseDto(course) {
 function courseFields(body) {
   const fields = { ...body }
   if (body.liveUrl !== undefined && typeof body.liveUrl !== 'string') throw new Error('Enter an HTTPS meeting URL')
+  if (body.image !== undefined && (typeof body.image !== 'string' || body.image.length > 700000 ||
+      (body.image && !/^(https?:\/\/|\/|data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$)/.test(body.image))))
+    throw new Error('Choose a smaller course image')
+  if (body.teacherId) fields.instructorAvatar = ''
   delete fields.id
   delete fields._id
   delete fields.__v
@@ -39,7 +57,7 @@ function courseFields(body) {
 export async function listCourses(req, res) {
   const filter = req.userRecord?.role === 'Admin' && req.query.all === 'true' ? {} : { published: true }
   const courses = await Course.find(filter).select(req.userRecord?.role === 'Admin' ? '+liveUrl' : '-liveUrl').sort({ createdAt: -1 }).lean()
-  return res.json({ courses: courses.map(courseDto) })
+  return res.json({ courses: await withTeachers(courses.map(courseDto)) })
 }
 
 export async function getCourse(req, res) {
@@ -49,14 +67,14 @@ export async function getCourse(req, res) {
     await Enrollment.exists({ studentId: req.user.sub, courseId: req.params.id }))
   const course = await Course.findOne(filter).select(canJoin ? '+liveUrl' : '-liveUrl')
   if (!course) return res.status(404).json({ message: 'Course not found' })
-  return res.json({ course: courseDto(course) })
+  return res.json({ course: (await withTeachers([courseDto(course)]))[0] })
 }
 
 export async function createCourse(req, res) {
   try {
     const fields = courseFields(req.body)
     const course = await Course.create(fields)
-    return res.status(201).json({ course: courseDto(course) })
+    return res.status(201).json({ course: (await withTeachers([courseDto(course)]))[0] })
   } catch (error) {
     return res.status(400).json({ message: error.message || 'Unable to create course' })
   }
@@ -67,7 +85,7 @@ export async function updateCourse(req, res) {
   try {
     const course = await Course.findByIdAndUpdate(req.params.id, { $set: courseFields(req.body) }, { new: true, runValidators: true }).select('+liveUrl')
     if (!course) return res.status(404).json({ message: 'Course not found' })
-    return res.json({ course: courseDto(course) })
+    return res.json({ course: (await withTeachers([courseDto(course)]))[0] })
   } catch (error) {
     return res.status(400).json({ message: error.message || 'Unable to update course' })
   }

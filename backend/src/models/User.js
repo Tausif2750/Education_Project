@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, trim: true, lowercase: true, unique: true, index: true },
     phone: { type: String, trim: true, default: '' },
     role: { type: String, enum: ['Admin', 'Teacher', 'Student'], default: 'Student', index: true },
+    teachingPhoto: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
     sessionVersion: { type: Number, default: 0 },
     passwordSalt: { type: String, required: true, select: false },

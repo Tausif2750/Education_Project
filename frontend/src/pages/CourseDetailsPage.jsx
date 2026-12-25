@@ -56,8 +56,7 @@ function CourseDetailsPage() {
   }
 
   const instructorImage =
-    course.instructorAvatar ||
-    'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=300&q=80'
+    course.instructorAvatar
 
   return (
     <div className="-mx-4 -my-10 sm:-mx-6 lg:-mx-8">
@@ -126,7 +125,7 @@ function CourseDetailsPage() {
           <Card>
             <h2 className="text-xl font-bold text-slate-900">About the instructor</h2>
             <div className="mt-5 flex items-start gap-4">
-              <img src={instructorImage} alt={course.instructor} className="size-16 rounded-full object-cover" />
+              {instructorImage ? <img src={instructorImage} alt={course.instructor} className="size-16 rounded-full object-cover" /> : <UserRound size={36} />}
               <div>
                 <h3 className="font-bold text-slate-900">{course.instructor}</h3>
                 <p className="text-sm text-brand-700">{course.instructorTitle}</p>

@@ -26,7 +26,7 @@ const menuItems = [
   { label: 'Attendance', to: '/student/attendance', icon: CalendarCheck },
   { label: 'Payments', to: '/student/payments', icon: WalletCards },
   { label: 'Certificates', to: '/student/certificates', icon: Award },
-  { label: 'Notifications', to: '/student/notifications', icon: Bell, badge: '3' },
+  { label: 'Notifications', to: '/student/notifications', icon: Bell },
   { label: 'My Profile', to: '/student/profile', icon: UserCircle },
 ]
 

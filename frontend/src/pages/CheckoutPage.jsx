@@ -126,6 +126,7 @@ function CheckoutPage() {
         <h1 className="mt-5 text-3xl font-bold text-slate-950">Course access is ready</h1>
         <p className="mt-3 text-slate-600">{course.title} is available in your learning area.</p>
         <Link to={`/student/learn/${course.id}`} className="mt-6 inline-block"><Button>Start course</Button></Link>
+        <Link className="mt-4 block font-bold text-blue-700" to="/student/dashboard">My dashboard</Link>
       </Card>
     )
   }
@@ -162,6 +163,7 @@ function CheckoutPage() {
             {payment?.status === 'pending_verification' ? (
               <Card className="border-amber-200 bg-amber-50">
                 <h2 className="font-bold text-amber-950">Payment waiting for admin review</h2>
+                <Link className="text-sm font-bold underline" to="/student/dashboard">Track enrollment on my dashboard</Link>
                 <p className="mt-2 text-sm text-amber-900">We received UTR <strong>{payment.utr}</strong>. Access opens after the payment is checked and approved.</p>
                 <p className="mt-2 text-xs text-amber-800">Reference: {payment.reference}</p>
               </Card>

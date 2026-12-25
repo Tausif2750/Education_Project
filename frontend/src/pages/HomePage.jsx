@@ -81,37 +81,6 @@ const benefits = [
   },
 ];
 
-const instructors = [
-  {
-    name: "Sarah Johnson",
-    role: "Web Development",
-    courses: 18,
-    image:
-      "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=500&q=80",
-  },
-  {
-    name: "Michael Chen",
-    role: "UI/UX & Product Design",
-    courses: 12,
-    image:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=500&q=80",
-  },
-  {
-    name: "Emma Williams",
-    role: "Digital Marketing",
-    courses: 15,
-    image:
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80",
-  },
-  {
-    name: "David Miller",
-    role: "Business & Analytics",
-    courses: 10,
-    image:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80",
-  },
-];
-
 const testimonials = [
   {
     quote:
@@ -170,12 +139,22 @@ const stats = [
 function HomePage() {
   const [search, setSearch] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-  const [popularCourses, setPopularCourses] = useState([]);
+  const [catalog, setCatalog] = useState([]);
+  const popularCourses = catalog.slice(0, 4);
+  const faculty = new Map();
+  for (const course of catalog) {
+    if (!course.instructorAvatar) continue;
+    const id = course.teacherId || course.instructor;
+    const item = faculty.get(id) || { id, name: course.instructor, image: course.instructorAvatar, role: course.category, courses: 0 };
+    item.courses++;
+    faculty.set(id, item);
+  }
+  const instructors = Array.from(faculty.values());
 
   useEffect(() => {
     let active = true;
     getCourseList()
-      .then((items) => { if (active) setPopularCourses(items.slice(0, 4)); })
+      .then((items) => { if (active) setCatalog(items); })
       .catch((error) => console.error("Unable to load featured courses:", error));
     return () => { active = false; };
   }, []);
@@ -213,9 +192,7 @@ function HomePage() {
                 Explore Courses
                 <ArrowRight size={18} aria-hidden="true" />
               </Button>
-              <Button variant="secondary" size="lg">
-                Meet Our Instructors
-              </Button>
+              {instructors.length > 0 && <a className="rounded-lg bg-white px-5 py-3 font-bold text-blue-800" href="#instructors">Meet Our Instructors</a>}
             </div>
           </div>
 
@@ -410,7 +387,7 @@ function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+      {instructors.length > 0 && <section id="instructors" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="text-center">
           <p className="text-sm font-bold uppercase tracking-wider text-brand-600">
             Learn from the best
@@ -422,7 +399,7 @@ function HomePage() {
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {instructors.map((instructor) => (
             <Card
-              key={instructor.name}
+              key={instructor.id}
               className="text-center transition-transform duration-300 hover:-translate-y-1"
             >
               <img
@@ -435,12 +412,12 @@ function HomePage() {
               </h3>
               <p className="mt-1 text-sm text-brand-700">{instructor.role}</p>
               <p className="mt-3 text-xs text-slate-500">
-                {instructor.courses} courses
+                {instructor.courses} {instructor.courses === 1 ? 'course' : 'courses'}
               </p>
             </Card>
           ))}
         </div>
-      </section>
+      </section>}
 
       <section className="border-y border-slate-200 bg-white px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-7xl">

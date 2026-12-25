@@ -15,6 +15,7 @@ import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
 import Modal from '../../../components/ui/Modal'
 import Table from '../../../components/ui/Table'
+import PhotoInput from '../components/PhotoInput'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminStatCard from '../components/AdminStatCard'
 import { formatCurrency } from '../../../utils/formatCurrency'
@@ -117,8 +118,8 @@ function AdminDashboard() {
     setCourseModal(course?.id || 'new')
     setCourseForm(
       course
-        ? { liveUrl: course.liveUrl || '', instructor: course.instructor || '', title: course.title, category: course.category, price: course.price, status: course.status }
-        : { liveUrl: '', instructor: '', title: '', category: 'Development', price: '', status: 'Pending' },
+        ? { teacherId: course.teacherId || '', image: course.image || '', liveUrl: course.liveUrl || '', instructor: course.instructor || '', title: course.title, category: course.category, price: course.price, status: course.status }
+        : { teacherId: '', image: '', liveUrl: '', instructor: '', title: '', category: 'Development', price: '', status: 'Pending' },
     )
   }
 
@@ -131,10 +132,12 @@ function AdminDashboard() {
         id: courseModal === 'new' ? undefined : courseModal,
         title: courseForm.title,
         liveUrl: courseForm.liveUrl.trim(),
+        teacherId: courseForm.teacherId || null,
+        instructorAvatar: courseForm.teacherId || existing?.teacherId ? '' : existing?.instructorAvatar || '',
         instructor: courseForm.instructor.trim() || user.name,
         category: courseForm.category,
         price: Number(courseForm.price),
-        image: existing?.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80',
+        image: courseForm.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80',
         status: courseForm.status,
       }, token)
       setPlatformCourses((current) => courseModal === 'new'
@@ -236,7 +239,7 @@ function AdminDashboard() {
         <Card><Table caption={role + ' accounts'}>
           <thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Actions</th></tr></thead>
           <tbody>{list.map(a => <tr key={a.id}>
-            <td className="font-semibold">{a.name}</td><td>{a.email}</td><td>{a.status}</td>
+            <td className="font-semibold">{a.teachingPhoto && <img src={a.teachingPhoto} className="mr-2 inline-block size-9 rounded-full object-cover" alt="" />}{a.name}</td><td>{a.email}</td><td>{a.status}</td>
             <td><div className="flex gap-2">
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setDraft(a)}>Edit</Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
@@ -369,10 +372,12 @@ function AdminDashboard() {
           e.preventDefault()
           const body = Object.fromEntries(new FormData(e.currentTarget))
           if (!body.password) delete body.password
+          if (draft.role === 'Teacher') body.teachingPhoto = draft.teachingPhoto || ''
           if (!draft.id) body.role = draft.role
           if (draft.id && body.email === draft.email) delete body.email
           saveAccount(draft.id, body)
         }}>
+          {draft.role === 'Teacher' && <PhotoInput portrait label="Teacher photo" value={draft.teachingPhoto} onChange={photo => setDraft(d => ({ ...d, teachingPhoto: photo }))} />}
           <label className="block">Full name<input className="control mt-1" name="name" required minLength={2} maxLength={100} defaultValue={draft.name} /></label>
           <label className="block">Email<input className="control mt-1" type="email" name="email" required defaultValue={draft.email} /></label>
           <label className="block">{draft.id ? 'New password (optional)' : 'Initial password'}
@@ -386,8 +391,18 @@ function AdminDashboard() {
         <form onSubmit={saveCourse} className="space-y-4">
           <div><label className="text-sm font-bold text-slate-700">Course title</label><input required value={courseForm.title} onChange={(event) => setCourseForm((current) => ({ ...current, title: event.target.value }))} className="control mt-1" /></div>
           <div className="grid gap-4 sm:grid-cols-2"><div><label className="text-sm font-bold text-slate-700">Category</label><select value={courseForm.category} onChange={(event) => setCourseForm((current) => ({ ...current, category: event.target.value }))} className="control mt-1">{categories.map((category) => <option key={category}>{category}</option>)}</select></div><div><label className="text-sm font-bold text-slate-700">Price (INR)</label><input type="number" min="1" step="0.01" required value={courseForm.price} onChange={(event) => setCourseForm((current) => ({ ...current, price: event.target.value }))} className="control mt-1" /></div></div>
-          <label className="block">Instructor name<input list="teachers" className="control mt-1" value={courseForm.instructor} onChange={e => setCourseForm({...courseForm, instructor:e.target.value})} /></label>
-          <datalist id="teachers">{teachers.map(t => <option key={t.id} value={t.name}>{t.email}</option>)}</datalist>
+          <PhotoInput label="Course cover" value={courseForm.image} onChange={image => setCourseForm(c => ({ ...c, image }))} />
+          <label className="block">Assign teacher
+            <select className="control mt-1" value={courseForm.teacherId} onChange={e => {
+              const teacher = teachers.find(t => t.id === e.target.value)
+              setCourseForm({ ...courseForm, teacherId: e.target.value, instructor: teacher?.name || '' })
+            }}>
+              <option value="">Enter instructor manually</option>
+              {courseForm.teacherId && !teachers.some(t => t.id === courseForm.teacherId) && <option value={courseForm.teacherId}>Current assignment</option>}
+              {teachers.map(t => <option key={t.id} value={t.id}>{t.name} ({t.email})</option>)}
+            </select>
+          </label>
+          {!courseForm.teacherId && <label className="block">Instructor name<input className="control mt-1" value={courseForm.instructor} onChange={e => setCourseForm({...courseForm, instructor:e.target.value})} /></label>}
           <label className="block">Live class link (enrolled students only)<input type="url" pattern="https://.+" placeholder="https://meet.google.com/…" className="control mt-1" value={courseForm.liveUrl} onChange={e => setCourseForm({...courseForm, liveUrl:e.target.value})} /></label>
           <div><label className="text-sm font-bold text-slate-700">Status</label><select value={courseForm.status} onChange={(event) => setCourseForm((current) => ({ ...current, status: event.target.value }))} className="control mt-1"><option>Pending</option><option>Approved</option></select></div>
           <Button type="submit" className="w-full">Save course</Button>
